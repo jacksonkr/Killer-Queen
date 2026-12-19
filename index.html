@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Lanternfall</title>
+  <meta name="description" content="A 5v5 browser arena game with three ways to win. Send a link, play together over WebRTC.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141627'/%3E%3Ccircle cx='16' cy='17' r='7' fill='%23ffe9a3'/%3E%3Crect x='13' y='4' width='6' height='4' fill='%23ff7a4d'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="stage" aria-label="Lanternfall arena"></canvas>
+
+  <button id="menu-button" type="button" hidden>Menu</button>
+
+  <main id="lobby" class="panel">
+    <header>
+      <h1>Lanternfall</h1>
+      <p class="tagline">Five a side. Three ways to win. One link to share.</p>
+      <p class="tribute">
+        A fan-made tribute to
+        <a href="https://www.killerqueenarcade.com/" target="_blank" rel="noopener">Killer Queen</a>,
+        the ten-player arcade game by BumbleBear Games that inspired it.
+      </p>
+    </header>
+
+    <div class="row">
+      <label for="name">Your name</label>
+      <input id="name" type="text" maxlength="16" autocomplete="off" spellcheck="false">
+    </div>
+
+    <div class="row" id="invite-row">
+      <label for="invite">Invite link</label>
+      <input id="invite" type="text" readonly placeholder="Opening room…">
+      <button id="copy" type="button" disabled>Copy</button>
+    </div>
+    <p id="status" class="status" role="status"></p>
+
+    <div class="teams">
+      <section class="team" data-team="0">
+        <h2>Ember</h2>
+        <div class="seats"></div>
+      </section>
+      <section class="team" data-team="1">
+        <h2>Tide</h2>
+        <div class="seats"></div>
+      </section>
+    </div>
+    <p class="hint">Pick a seat. Empty seats are played by bots, and you can swap in mid-match.</p>
+
+    <div class="actions">
+      <button id="start" type="button" class="primary">Start match</button>
+      <button id="resume" type="button" hidden>Back to the match</button>
+      <button id="mute" type="button"></button>
+    </div>
+
+    <details>
+      <summary>How to play</summary>
+      <div class="rules">
+        <p>Your team wins by doing any <strong>one</strong> of these first:</p>
+        <ul>
+          <li><strong>Harvest</strong> — Sprites carry 12 sparks from the bushes to your lantern.</li>
+          <li><strong>Duel</strong> — defeat the rival Keeper three times.</li>
+          <li><strong>Toll</strong> — a Sprite pushes the Great Bell along the floor to your belfry.</li>
+        </ul>
+        <p><strong>Keeper</strong> (one per team): flies, strikes, and can dive onto enemies. Three lives.
+          Touching a shrine claims it: a pennant goes up and only your team can use it until the rival
+          Keeper takes it back.</p>
+        <p><strong>Sprites</strong> (four per team): run and jump. Kneel at a shrine while holding a spark to
+          become a flying, sword-carrying <strong>Vanguard</strong> (blade shrine) or to move faster (gale shrine, top centre).
+          Kneel next to the bell to climb on, then hold toward your side to push.</p>
+        <table>
+          <tr><th>Move</th><td><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></td></tr>
+          <tr><th>Jump / flap</th><td><kbd>W</kbd>, <kbd>↑</kbd> or <kbd>Space</kbd></td></tr>
+          <tr><th>Kneel / dive</th><td><kbd>S</kbd> or <kbd>↓</kbd></td></tr>
+          <tr><th>Strike</th><td><kbd>J</kbd>, <kbd>X</kbd> or <kbd>Shift</kbd></td></tr>
+        </table>
+      </div>
+    </details>
+
+    <footer>
+      Lanternfall is an original hobby project with its own characters, art and arena. It is not
+      affiliated with or endorsed by BumbleBear Games. If you like this, go play
+      <a href="https://www.killerqueenarcade.com/" target="_blank" rel="noopener">the real cabinet</a>.
+    </footer>
+  </main>
+
+  <div id="notice" class="panel" hidden>
+    <p id="notice-text"></p>
+    <a id="notice-action" class="button primary" href="./">Host a new room</a>
+  </div>
+
+  <div id="touch" hidden>
+    <div class="pad">
+      <button type="button" data-in="LEFT" aria-label="Left">◀</button>
+      <button type="button" data-in="RIGHT" aria-label="Right">▶</button>
+    </div>
+    <div class="pad">
+      <button type="button" data-in="DOWN" aria-label="Kneel or dive">▼</button>
+      <button type="button" data-in="ATTACK" aria-label="Strike">✦</button>
+      <button type="button" data-in="JUMP" aria-label="Jump or flap">▲</button>
+    </div>
+  </div>
+
+  <script src="vendor/peerjs.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

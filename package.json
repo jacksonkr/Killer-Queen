@@ -1,0 +1,26 @@
+{
+  "name": "lanternfall",
+  "version": "2.0.0",
+  "description": "A 5v5 browser arena game with three ways to win, played peer-to-peer over WebRTC. Inspired by the Killer Queen arcade cabinet.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jacksonkr/Killer-Queen.git"
+  },
+  "keywords": [
+    "arcade",
+    "multiplayer",
+    "webrtc",
+    "peerjs"
+  ],
+  "author": "Jackson Rollins",
+  "license": "ISC",
+  "engines": {
+    "node": ">=18"
+  }
+}
