@@ -7,10 +7,14 @@
 import { W, H, SEAT_COUNT, TICK_RATE, TEAM_NAMES, seatIsKeeper } from './level.js';
 import { createState, step, packState, unpackState } from './sim.js';
 import { botInput, createBotMemory } from './bots.js';
-import { render, interpolate, spawnEffects } from './render.js';
+import { ArenaView, interpolate } from './view.js';
 import { initInput, takeInput } from './input.js';
 import { hostRoom, joinRoom, cleanCode } from './net.js';
 import { playEvents, unlockAudio, isMuted, setMuted } from './sfx.js';
+
+const { stage, Timer, getTimer, Keyboard } = window.flanvas;
+const StageEvent = window.flanvas.Event;
+const { TimerEvent, KeyboardEvent: StageKey } = window.flanvas;
 
 const $ = (id) => document.getElementById(id);
 const STEP_MS = 1000 / TICK_RATE;
@@ -95,6 +99,8 @@ function renderLobby() {
   $('menu-button').hidden = showLobby;
   $('resume').hidden = !playing;
   document.body.classList.toggle('in-lobby', showLobby);
+  // Flanvas only delivers keys while nothing else on the page has focus.
+  if (!showLobby && document.activeElement !== document.body) document.activeElement?.blur();
   $('touch').hidden = showLobby || !matchMedia('(pointer: coarse)').matches;
 
   const start = $('start');
@@ -159,8 +165,8 @@ function initUi() {
     setMuted(!isMuted());
     renderLobby();
   });
-  window.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' && inGame()) toggleMenu(!app.menuOpen);
+  stage.addEventListener(StageKey.KEY_DOWN, (e) => {
+    if (e.keyCode === Keyboard.ESCAPE && inGame()) toggleMenu(!app.menuOpen);
   });
   for (const type of ['pointerdown', 'keydown']) {
     window.addEventListener(type, unlockAudio, { passive: true });
@@ -262,7 +268,7 @@ function hostStep() {
 
   const events = state.events.splice(0);
   if (events.length) {
-    spawnEffects(events, state);
+    arena.spawnEffects(events, state);
     playEvents(events);
     app.pendingEvents.push(...events);
   }
@@ -329,13 +335,13 @@ function startHost() {
     onMessage: onHostMessage,
   });
   startHostLoop();
-  setInterval(() => {
+  every(2000, () => {
     app.net.broadcast({ t: 'ping' });
     const now = performance.now();
     for (const [id, seen] of app.lastSeen) {
       if (now - seen > 15000) app.net.drop(id);
     }
-  }, 2000);
+  });
 }
 
 // --- Client -----------------------------------------------------------------------
@@ -357,7 +363,7 @@ function onClientMessage(msg) {
     app.snap = view;
     app.snapAt = performance.now();
     if (msg.ev?.length) {
-      spawnEffects(msg.ev, view);
+      arena.spawnEffects(msg.ev, view);
       playEvents(msg.ev);
     }
   }
@@ -381,14 +387,14 @@ function startClient() {
     onMessage: onClientMessage,
     onClose,
   });
-  setInterval(() => {
+  every(3000, () => {
     if (lost || !app.myId) return;
     app.net.send({ t: 'ping' });
     if (performance.now() - app.lastMessageAt > 10000) {
       app.net.close();
       onClose('Lost the connection to the host.');
     }
-  }, 3000);
+  });
 }
 
 function sendClientInput() {
@@ -400,18 +406,23 @@ function sendClientInput() {
   }
 }
 
-// --- Rendering --------------------------------------------------------------------
+// --- Stage -------------------------------------------------------------------------
+// Flanvas owns the canvas: the arena is a display list on its stage, and the
+// stage's ENTER_FRAME event is the app's frame loop.
 
-const canvas = $('stage');
-const ctx = canvas.getContext('2d');
+const arena = new ArenaView();
 
-function fitCanvas() {
+/** Run fn every `ms` milliseconds on a Flanvas Timer. */
+function every(ms, fn) {
+  const timer = new Timer(ms);
+  timer.addEventListener(TimerEvent.TIMER, fn);
+  timer.start();
+  return timer;
+}
+
+function fitStage() {
   const scale = Math.min(innerWidth / W, innerHeight / H);
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  canvas.style.width = `${Math.floor(W * scale)}px`;
-  canvas.style.height = `${Math.floor(H * scale)}px`;
-  canvas.width = Math.floor(W * scale * dpr);
-  canvas.height = Math.floor(H * scale * dpr);
+  stage.setDisplaySize(Math.floor(W * scale), Math.floor(H * scale));
 }
 
 function demoView() {
@@ -422,14 +433,14 @@ function demoView() {
   }
   const demo = app.demo;
   step(demo, demo.actors.map((a) => botInput(demo, a, app.demoMemory[a.id])));
-  spawnEffects(demo.events.splice(0), demo);
+  arena.spawnEffects(demo.events.splice(0), demo);
   return demo;
 }
 
-let lastFrame = performance.now();
+let lastFrame = getTimer();
 
-function frame(now) {
-  requestAnimationFrame(frame);
+function onEnterFrame() {
+  const now = getTimer();
   const dt = Math.min(now - lastFrame, 100);
   lastFrame = now;
   if (!isHost) sendClientInput();
@@ -438,14 +449,13 @@ function frame(now) {
   if (inGame()) {
     view = isHost
       ? app.state
-      : app.snap && interpolate(app.prevSnap, app.snap, (now - app.snapAt) / (STEP_MS * SNAPSHOT_EVERY));
+      : app.snap && interpolate(app.prevSnap, app.snap, (performance.now() - app.snapAt) / (STEP_MS * SNAPSHOT_EVERY));
   }
   const attract = !view;
   if (attract) view = demoView();
 
   const { seats, names } = app.lobby;
-  ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
-  render(ctx, view, {
+  arena.update(view, {
     time: now,
     dt,
     attract,
@@ -454,13 +464,20 @@ function frame(now) {
   });
 }
 
+function initStage() {
+  stage.frameRate = TICK_RATE;
+  stage.canvas = $('stage');
+  stage.addChild(arena);
+  stage.addEventListener(StageEvent.ENTER_FRAME, onEnterFrame);
+  fitStage();
+  window.addEventListener('resize', fitStage);
+}
+
 // --- Boot -------------------------------------------------------------------------
 
 initUi();
 initInput($('touch'));
-fitCanvas();
-window.addEventListener('resize', fitCanvas);
+initStage();
 if (isHost) startHost();
 else startClient();
 renderLobby();
-requestAnimationFrame(frame);

@@ -5,7 +5,8 @@ WebRTC. Open the page, copy the invite link, send it to friends. Seats nobody
 takes are played by bots, so it also works solo.
 
 No build step, no backend, no image or audio assets: plain HTML, CSS and
-ES modules.
+ES modules. The arena is drawn with [Flanvas](https://github.com/jacksonkr/Flanvas),
+an ActionScript-3-style display list for the canvas.
 
 ## Inspiration and credit
 
@@ -106,6 +107,27 @@ Things to know:
   `?peerHost=example.com&peerPort=443&peerPath=/myapp` to the URL. The invite
   link carries those settings along.
 
+## Flanvas
+
+Everything on the canvas goes through Flanvas:
+
+- **Display list.** The arena is a tree of `Sprite`s and `Shape`s
+  (`js/view.js`): one object per character, shrine, bush, lantern and the
+  bell, built once with the `graphics` API and then moved, flipped, shown or
+  hidden each frame. Text is `TextField`s. The static scenery is flattened to
+  a `Bitmap` with `BitmapData.draw`.
+- **Frame loop.** The stage's `ENTER_FRAME` event drives every frame, and
+  `stage.setDisplaySize` fits the 960×540 stage to the window.
+- **Keyboard.** Keys arrive as stage `KeyboardEvent`s.
+- **Tweens and timers.** Tweener animates the win banner, the countdown and
+  sparks landing in a lantern; `Timer` runs the network heartbeats.
+
+What deliberately stays outside Flanvas: the simulation, bots and networking
+(they never touch the canvas, and the tests run them in Node), the lobby
+(real HTML inputs and links), the on-screen touch buttons (they need
+multi-touch), the host's simulation clock (a worker timer, so it keeps running
+in a background tab) and the synthesized sound effects.
+
 ## Project layout
 
 ```
@@ -114,14 +136,14 @@ css/style.css     lobby and overlay styles
 js/level.js       arena layout and tuning constants
 js/sim.js         the game simulation (pure, no DOM) and snapshot packing
 js/bots.js        bot AI and platform pathfinding
-js/render.js      canvas renderer (all art is drawn in code)
-js/input.js       keyboard and touch input
+js/view.js        the arena as a Flanvas display list (all art is drawn in code)
+js/input.js       keyboard (Flanvas stage events) and touch input
 js/net.js         PeerJS host/client transport
 js/sfx.js         synthesized sound effects
-js/main.js        lobby UI, host loop, client playback
+js/main.js        lobby UI, Flanvas stage setup, host loop, client playback
 server.js         zero-dependency static server for development
 test/             node:test suite for the simulation and bots
-vendor/           PeerJS 1.5.5
+vendor/           Flanvas runtime and Tweener (commit 271416d), PeerJS 1.5.5
 ```
 
 ## History
@@ -133,4 +155,4 @@ above.
 
 ## License
 
-ISC. PeerJS is MIT licensed; see `vendor/peerjs.LICENSE`.
+ISC. Flanvas and PeerJS are MIT licensed; see `vendor/peerjs.LICENSE` for PeerJS.

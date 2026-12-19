@@ -1,13 +1,17 @@
 // Keyboard and touch input, reduced to the simulation's IN bitmask.
+// Keys arrive as Flanvas KeyboardEvents on the stage, which only fire while
+// the game (not a text box) has focus.
 
 import { IN } from './sim.js';
 
+const { stage, Keyboard, KeyboardEvent: StageKey } = window.flanvas;
+
 const KEYS = {
-  ArrowLeft: IN.LEFT, KeyA: IN.LEFT,
-  ArrowRight: IN.RIGHT, KeyD: IN.RIGHT,
-  ArrowDown: IN.DOWN, KeyS: IN.DOWN,
-  ArrowUp: IN.JUMP, KeyW: IN.JUMP, Space: IN.JUMP,
-  KeyJ: IN.ATTACK, KeyX: IN.ATTACK, ShiftLeft: IN.ATTACK, ShiftRight: IN.ATTACK,
+  [Keyboard.LEFT]: IN.LEFT, [Keyboard.A]: IN.LEFT,
+  [Keyboard.RIGHT]: IN.RIGHT, [Keyboard.D]: IN.RIGHT,
+  [Keyboard.DOWN]: IN.DOWN, [Keyboard.S]: IN.DOWN,
+  [Keyboard.UP]: IN.JUMP, [Keyboard.W]: IN.JUMP, [Keyboard.SPACE]: IN.JUMP,
+  [Keyboard.J]: IN.ATTACK, [Keyboard.X]: IN.ATTACK, [Keyboard.SHIFT]: IN.ATTACK,
 };
 const EDGE_BITS = IN.JUMP | IN.ATTACK;
 
@@ -23,17 +27,13 @@ function set(bit, down) {
   }
 }
 
-const typing = (e) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-
 export function initInput(touchRoot) {
-  window.addEventListener('keydown', (e) => {
-    const bit = KEYS[e.code];
-    if (!bit || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
-    e.preventDefault();
-    if (!e.repeat) set(bit, true);
+  stage.addEventListener(StageKey.KEY_DOWN, (e) => {
+    const bit = KEYS[e.keyCode];
+    if (bit && !e.ctrlKey && !e.altKey && !e.commandKey) set(bit, true);
   });
-  window.addEventListener('keyup', (e) => {
-    const bit = KEYS[e.code];
+  stage.addEventListener(StageKey.KEY_UP, (e) => {
+    const bit = KEYS[e.keyCode];
     if (bit) set(bit, false);
   });
   window.addEventListener('blur', () => {
